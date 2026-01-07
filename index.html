@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diamond Shop Mini App</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --tg-theme-bg-color: #f0f2f5;
+            --tg-theme-button-color: #248bed;
+            --tg-theme-button-text-color: #ffffff;
+            --tg-theme-text-color: #222222;
+            --accent-color: #0088cc;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--tg-theme-bg-color);
+            color: var(--tg-theme-text-color);
+            margin: 0;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .header h1 { font-size: 1.5rem; margin-bottom: 5px; color: var(--accent-color); }
+
+        .input-group {
+            width: 100%;
+            max-width: 400px;
+            background: white;
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+            box-sizing: border-box;
+        }
+
+        .input-group label { display: block; margin-bottom: 8px; font-weight: bold; font-size: 0.9rem; }
+        
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 1rem;
+        }
+
+        .category-title {
+            width: 100%;
+            font-weight: bold;
+            margin: 15px 0 10px;
+            color: #555;
+            border-left: 4px solid var(--accent-color);
+            padding-left: 10px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .item {
+            background: white;
+            padding: 12px;
+            border-radius: 10px;
+            text-align: center;
+            border: 2px solid transparent;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .item.active {
+            border-color: var(--tg-theme-button-color);
+            background-color: #e8f4ff;
+        }
+
+        .item .name { font-weight: bold; font-size: 0.9rem; display: block; margin-bottom: 5px; }
+        .item .price { color: #e91e63; font-size: 0.85rem; font-weight: bold; }
+
+        .footer {
+            margin-top: 30px;
+            width: 100%;
+            max-width: 400px;
+        }
+
+        #orderBtn {
+            width: 100%;
+            padding: 15px;
+            background-color: var(--tg-theme-button-color);
+            color: var(--tg-theme-button-text-color);
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>💎 Diamond Shop</h1>
+        <p>ဂိမ်း ID ထည့်ပြီး အောက်မှာ ဝယ်လိုသည်ကို ရွေးပါ</p>
+    </div>
+
+    <div class="input-group">
+        <label>Game ID & Zone ID</label>
+        <input type="text" id="gameId" placeholder="e.g. 12345678 (1234)">
+    </div>
+
+    <div class="category-title">Weekly Pass</div>
+    <div class="grid">
+        <div class="item" onclick="selectItem(this, 'Weekly Pass', '6,100 ks')">
+            <span class="name">Weekly Pass</span>
+            <span class="price">6,100 ks</span>
+        </div>
+    </div>
+
+    <div class="category-title">Double Diamond (Promo)</div>
+    <div class="grid">
+        <div class="item" onclick="selectItem(this, '50+50 Promo', '3,500 ks')"><span class="name">50+50</span><span class="price">3,500 ks</span></div>
+        <div class="item" onclick="selectItem(this, '150+150 Promo', '9,900 ks')"><span class="name">150+150</span><span class="price">9,900 ks</span></div>
+        <div class="item" onclick="selectItem(this, '250+250 Promo', '15,700 ks')"><span class="name">250+250</span><span class="price">15,700 ks</span></div>
+        <div class="item" onclick="selectItem(this, '500+500 Promo', '31,600 ks')"><span class="name">500+500</span><span class="price">31,600 ks</span></div>
+    </div>
+
+    <div class="category-title">Normal Diamonds</div>
+    <div class="grid" id="normalDiamonds">
+        </div>
+
+    <div class="footer">
+        <button id="orderBtn" onclick="sendOrder()">အော်ဒါတင်မည်</button>
+    </div>
+
+    <script>
+        let tg = window.Telegram.WebApp;
+        tg.expand(); // App ကို အပြည့်ဖွင့်ခိုင်းခြင်း
+
+        let selectedProduct = "";
+        let selectedPrice = "";
+
+        // Diamonds ဈေးနှုန်းစာရင်း
+        const diaData = [
+            ["11 Dia", "1,100 ks"], ["22 Dia", "1,900 ks"], ["56 Dia", "4,600 ks"],
+            ["86 Dia", "5,300 ks"], ["112 Dia", "8,600 ks"], ["172 Dia", "10,300 ks"],
+            ["257 Dia", "14,900 ks"], ["343 Dia", "19,700 ks"], ["429 Dia", "24,600 ks"],
+            ["514 Dia", "29,600 ks"], ["600 Dia", "34,100 ks"], ["706 Dia", "39,600 ks"],
+            ["878 Dia", "49,600 ks"], ["1049 Dia", "59,600 ks"], ["2195 Dia", "122,100 ks"],
+            ["3688 Dia", "200,100 ks"], ["5532 Dia", "299,100 ks"], ["9288 Dia", "495,100 ks"]
+        ];
+
+        const container = document.getElementById('normalDiamonds');
+        diaData.forEach(d => {
+            container.innerHTML += `
+                <div class="item" onclick="selectItem(this, '${d[0]}', '${d[1]}')">
+                    <span class="name">${d[0]}</span>
+                    <span class="price">${d[1]}</span>
+                </div>
+            `;
+        });
+
+        function selectItem(element, name, price) {
+            document.querySelectorAll('.item').forEach(i => i.classList.remove('active'));
+            element.classList.add('active');
+            selectedProduct = name;
+            selectedPrice = price;
+        }
+
+        function sendOrder() {
+            const gameId = document.getElementById('gameId').value;
+            if (!gameId || !selectedProduct) {
+                alert("Game ID ထည့်ပြီး Diamond တစ်ခုခု ရွေးပေးပါဦး");
+                return;
+            }
+
+            const orderData = {
+                gameId: gameId,
+                product: selectedProduct,
+                price: selectedPrice
+            };
+
+            // Telegram Bot ဆီသို့ အချက်အလက်ပို့ခြင်း
+            tg.sendData(JSON.stringify(orderData));
+            tg.close();
+        }
+    </script>
+</body>
+</html>
